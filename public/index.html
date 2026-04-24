@@ -504,9 +504,14 @@
                 </div>
                 
                 <div v-if="canManageFees && selectedFees.length > 0" class="alert alert-warning">
-                  已选择 <strong>{{ selectedFees.length }}</strong> 个未缴费项
+                  <div v-if="selectedHouseholdId">
+                    已选择 <strong>{{ selectedHouseholdName }}</strong> 的 <strong>{{ selectedFees.length }}</strong> 个未缴费项
+                  </div>
+                  <div v-else>
+                    已选择 <strong>{{ selectedFees.length }}</strong> 个未缴费项（来自多个住户）
+                  </div>
                   <button class="btn btn-sm btn-success" style="margin-left: 12px;" @click="batchPayFees">批量缴费</button>
-                  <button class="btn btn-sm btn-default" style="margin-left: 8px;" @click="selectedFees = []">取消选择</button>
+                  <button class="btn btn-sm btn-default" style="margin-left: 8px;" @click="selectedFees = []; allFeesSelected = false;">取消选择</button>
                 </div>
                 
                 <div class="table-container">
@@ -529,11 +534,19 @@
                     <tbody>
                       <tr v-for="f in filteredFees" :key="f.id">
                         <td v-if="canManageFees">
-                          <input type="checkbox" 
-                            v-if="!f.paid" 
-                            :value="f.id" 
-                            v-model="selectedFees" 
-                            @change="checkAllFeesSelected" />
+                          <template v-if="!f.paid">
+                            <input type="checkbox" 
+                              :checked="selectedFees.includes(f.id)"
+                              @change="(event) => {
+                                if (event.target.checked) {
+                                  handleFeeSelect(f);
+                                } else {
+                                  const idx = selectedFees.indexOf(f.id);
+                                  if (idx > -1) selectedFees.splice(idx, 1);
+                                  checkAllFeesSelected();
+                                }
+                              }" />
+                          </template>
                           <span v-else>-</span>
                         </td>
                         <td>{{ householdText(f.householdId) }}</td>
@@ -1159,6 +1172,29 @@
           const feeFilter = reactive({ month: '', paid: '' });
           const selectedFees = ref([]);
           const allFeesSelected = ref(false);
+          
+          const selectedHouseholdId = computed(() => {
+            if (selectedFees.value.length === 0) return null;
+            const feeIds = new Set(selectedFees.value);
+            let householdId = null;
+            for (const fee of fees.value) {
+              if (feeIds.has(fee.id)) {
+                if (householdId === null) {
+                  householdId = fee.householdId;
+                } else if (householdId !== fee.householdId) {
+                  return null;
+                }
+              }
+            }
+            return householdId;
+          });
+          
+          const selectedHouseholdName = computed(() => {
+            const id = selectedHouseholdId.value;
+            if (!id) return '-';
+            const h = households.value.find(item => item.id === id);
+            return h ? `${h.ownerName}(${h.building}-${h.room})` : '未知住户';
+          });
           
           const saving = ref(false);
           
@@ -1837,11 +1873,39 @@
           function toggleAllFees(event) {
             const unpaidFees = filteredFees.value.filter(f => !f.paid);
             if (event.target.checked) {
+              const households = new Set(unpaidFees.map(f => f.householdId));
+              if (households.size > 1) {
+                alert('当前筛选结果包含多个住户的费用，无法批量全选。\n\n提示：系统会自动为每个住户创建独立的收据。\n您可以：\n1. 分别选择每个住户的费用进行缴费\n2. 或者直接点击每行的\"缴费\"按钮单独处理');
+                event.target.checked = false;
+                return;
+              }
               selectedFees.value = unpaidFees.map(f => f.id);
             } else {
               selectedFees.value = [];
             }
             allFeesSelected.value = event.target.checked;
+          }
+          
+          function handleFeeSelect(fee) {
+            if (selectedFees.value.length === 0) {
+              if (!selectedFees.value.includes(fee.id)) {
+                selectedFees.value.push(fee.id);
+              }
+            } else {
+              const currentHousehold = selectedHouseholdId.value;
+              if (currentHousehold === null) {
+                alert('当前选择的费用来自不同住户，请先取消选择再重新选择。');
+                return;
+              }
+              if (fee.householdId !== currentHousehold) {
+                const currentName = selectedHouseholdName.value;
+                if (confirm(`当前已选择住户「${currentName}」的费用。\n\n是否取消已有选择，改为选择当前住户「${householdText(fee.householdId)}」的费用？`)) {
+                  selectedFees.value = [fee.id];
+                }
+                return;
+              }
+            }
+            checkAllFeesSelected();
           }
           
           async function payFee(fee) {
@@ -1864,9 +1928,24 @@
               alert('请选择要缴费的费用');
               return;
             }
-            if (!confirm(`确认为选中的 ${selectedFees.value.length} 条费用标记为已缴费？`)) return;
+            
+            const households = new Set();
+            const feeIds = new Set(selectedFees.value);
+            for (const fee of fees.value) {
+              if (feeIds.has(fee.id)) {
+                households.add(fee.householdId);
+              }
+            }
+            
+            let confirmMsg = `确认为选中的 ${selectedFees.value.length} 条费用标记为已缴费？`;
+            if (households.size > 1) {
+              confirmMsg += `\n\n⚠️ 注意：选择的费用来自 ${households.size} 个不同住户，系统将为每个住户创建独立的收据。`;
+            }
+            
+            if (!confirm(confirmMsg)) return;
+            
             try {
-              await request('/api/fees/batch-pay', {
+              const result = await request('/api/fees/batch-pay', {
                 method: 'POST',
                 body: JSON.stringify({
                   feeIds: selectedFees.value
@@ -1874,7 +1953,15 @@
               });
               selectedFees.value = [];
               await loadAll();
-              alert('缴费成功');
+              
+              let successMsg = `成功缴费 ${result.paid} 条费用`;
+              if (result.householdsProcessed > 1) {
+                successMsg += `，为 ${result.householdsProcessed} 个住户创建了独立收据`;
+              }
+              if (result.errors > 0) {
+                successMsg += `\n（${result.errors} 条处理失败）`;
+              }
+              alert(successMsg);
             } catch (error) {
               alert(error.message);
             }
@@ -1963,6 +2050,7 @@
             households, users, repairs, fees, receipts, workers,
             dashboardStats, monthlyStats, repairStats, statsMonth,
             repairFilter, feeFilter, selectedFees, allFeesSelected,
+            selectedHouseholdId, selectedHouseholdName,
             saving,
             showAddUserModal, showAddHouseholdModal, showAddRepairModal,
             showRepairDetail, showAssignRepair, showCompleteRepair,
@@ -1982,7 +2070,7 @@
             viewRepairDetail, viewImage, assignRepair, submitAssign,
             startRepair, completeRepair, submitComplete,
             resetFeeForm, saveFee, resetBatchForm, batchGenerateFees,
-            checkAllFeesSelected, toggleAllFees, payFee, batchPayFees, sendReminder,
+            handleFeeSelect, checkAllFeesSelected, toggleAllFees, payFee, batchPayFees, sendReminder,
             viewReceipt, viewReceiptByNo, printCurrentReceipt, printReceipt,
             loadMonthlyStats
           };
