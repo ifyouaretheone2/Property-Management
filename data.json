@@ -80,12 +80,12 @@
       "content": "楼道灯不亮",
       "status": "待处理",
       "priority": "中",
-      "assignedWorkerId": null,
+      "assignedWorkerId": 3,
       "images": [],
       "createdAt": "2026-04-23T14:40:43.873Z",
       "startedAt": null,
       "completedAt": null,
-      "estimatedHours": 4,
+      "estimatedHours": 2,
       "overtimeReminded": false,
       "notes": ""
     }
@@ -108,9 +108,9 @@
       "type": "水费",
       "month": "2026-04",
       "amount": 45,
-      "paid": false,
-      "paidAt": null,
-      "receiptNo": null,
+      "paid": true,
+      "paidAt": "2026-04-24T14:44:44.619Z",
+      "receiptNo": "R202604247267",
       "reminders": 1
     },
     {
@@ -130,9 +130,9 @@
       "type": "物业费",
       "month": "2026-04",
       "amount": 280,
-      "paid": false,
-      "paidAt": null,
-      "receiptNo": null,
+      "paid": true,
+      "paidAt": "2026-04-24T14:44:44.619Z",
+      "receiptNo": "R202604247267",
       "reminders": 2
     },
     {
@@ -171,7 +171,42 @@
       "month": "2026-04",
       "paidAt": "2026-04-10T00:00:00.000Z",
       "operatorId": 2
+    },
+    {
+      "id": 2,
+      "receiptNo": "R202604247267",
+      "householdId": 1,
+      "amount": 325,
+      "feeIds": [
+        2,
+        4
+      ],
+      "type": "合并缴费",
+      "month": "2026-04",
+      "paidAt": "2026-04-24T14:44:44.620Z",
+      "operatorId": 2
     }
   ],
-  "sessions": {}
+  "sessions": {
+    "295539693ac3e677559c8ff37630c6e7d1d4aa1f4efb453a464f0293d99b50ff": {
+      "userId": 1,
+      "createdAt": "2026-04-24T14:44:32.489Z",
+      "expiresAt": "2026-05-01T14:44:32.489Z"
+    },
+    "136b8bea842442cf0b27d8346123f967c97f301593c503ff1e0779765e945538": {
+      "userId": 1,
+      "createdAt": "2026-04-24T14:44:39.288Z",
+      "expiresAt": "2026-05-01T14:44:39.288Z"
+    },
+    "e312c1531020c92649e2d83bc430af0e9ec7d9e3cd40684588d2f3beafe4b4ca": {
+      "userId": 2,
+      "createdAt": "2026-04-24T14:44:44.607Z",
+      "expiresAt": "2026-05-01T14:44:44.607Z"
+    },
+    "90dd73b18b7a11fc7d68a587999c3ee4037d24e37df40ab3c85247d02f911d5e": {
+      "userId": 3,
+      "createdAt": "2026-04-24T14:44:55.056Z",
+      "expiresAt": "2026-05-01T14:44:55.056Z"
+    }
+  }
 }

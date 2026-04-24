@@ -633,8 +633,9 @@ app.post("/api/fees/batch-pay", authMiddleware, roleMiddleware(ROLES.ADMIN, ROLE
   }
   
   const data = readData();
-  const paid = [];
   const errors = [];
+  
+  const feesByHousehold = new Map();
   
   feeIds.forEach((id) => {
     const fee = data.fees.find((f) => f.id === Number(id));
@@ -643,39 +644,49 @@ app.post("/api/fees/batch-pay", authMiddleware, roleMiddleware(ROLES.ADMIN, ROLE
     } else if (fee.paid) {
       errors.push(`费用ID ${id} 已缴费`);
     } else {
-      const receiptNo = generateReceiptNo();
-      fee.paid = true;
-      fee.paidAt = new Date().toISOString();
-      fee.receiptNo = receiptNo;
-      paid.push(fee);
+      if (!feesByHousehold.has(fee.householdId)) {
+        feesByHousehold.set(fee.householdId, []);
+      }
+      feesByHousehold.get(fee.householdId).push(fee);
     }
   });
   
-  if (paid.length > 0) {
+  let totalPaid = 0;
+  
+  feesByHousehold.forEach((fees, householdId) => {
+    if (fees.length === 0) return;
+    
     const receiptNo = generateReceiptNo();
-    const householdId = paid[0].householdId;
-    const totalAmount = paid.reduce((sum, f) => sum + f.amount, 0);
+    const totalAmount = fees.reduce((sum, f) => sum + f.amount, 0);
+    
+    fees.forEach((f) => {
+      f.paid = true;
+      f.paidAt = new Date().toISOString();
+      f.receiptNo = receiptNo;
+      totalPaid++;
+    });
     
     const receipt = {
       id: nextId(data.receipts),
       receiptNo,
       householdId,
       amount: totalAmount,
-      feeIds: paid.map((f) => f.id),
-      type: "合并缴费",
-      month: paid.map((f) => f.month).filter((m, i, arr) => arr.indexOf(m) === i).join(","),
+      feeIds: fees.map((f) => f.id),
+      type: fees.length > 1 ? "合并缴费" : fees[0].type,
+      month: fees.map((f) => f.month).filter((m, i, arr) => arr.indexOf(m) === i).join(","),
       paidAt: new Date().toISOString(),
       operatorId: req.user.id
     };
     data.receipts.push(receipt);
-    
-    paid.forEach((f) => {
-      f.receiptNo = receiptNo;
-    });
-  }
+  });
   
   writeData(data);
-  res.json({ paid: paid.length, errors: errors.length, errorDetails: errors });
+  res.json({ 
+    paid: totalPaid, 
+    errors: errors.length, 
+    errorDetails: errors,
+    householdsProcessed: feesByHousehold.size
+  });
 });
 
 app.post("/api/fees/:id/remind", authMiddleware, roleMiddleware(ROLES.ADMIN, ROLES.FINANCE), (req, res) => {
