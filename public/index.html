@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>小区物业管理系统（轻量版）</title>
+    <style>
+      * { box-sizing: border-box; }
+      body { font-family: Arial, sans-serif; background: #f5f7fb; margin: 0; padding: 20px; }
+      h1 { margin-top: 0; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+      .card { background: #fff; border-radius: 10px; padding: 16px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08); }
+      .form-row { display: flex; gap: 8px; margin-bottom: 8px; }
+      input, select, button { padding: 8px; border: 1px solid #d9dbe3; border-radius: 6px; }
+      input, select { flex: 1; }
+      button { background: #1677ff; border: none; color: #fff; cursor: pointer; }
+      button.secondary { background: #6c757d; }
+      ul { list-style: none; padding: 0; margin: 8px 0 0 0; }
+      li { padding: 8px 0; border-bottom: 1px solid #f0f0f0; }
+      .muted { color: #666; font-size: 13px; }
+      .status { display: inline-block; min-width: 58px; text-align: center; padding: 2px 6px; border-radius: 999px; font-size: 12px; }
+      .todo { background: #fff2cc; }
+      .doing { background: #d9eaff; }
+      .done { background: #d6f5e3; }
+      .paid { color: #2e7d32; font-weight: bold; }
+      .unpaid { color: #b71c1c; font-weight: bold; }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <h1>小区物业管理系统（无数据库）</h1>
+      <p class="muted">Node.js + Vue3，数据保存在本地 data.json，适合学习和小规模试用。</p>
+
+      <div class="grid">
+        <section class="card">
+          <h2>住户管理</h2>
+          <div class="form-row">
+            <input v-model="householdForm.ownerName" placeholder="业主姓名" />
+            <input v-model="householdForm.phone" placeholder="手机号" />
+          </div>
+          <div class="form-row">
+            <input v-model="householdForm.building" placeholder="楼栋" />
+            <input v-model="householdForm.room" placeholder="房号" />
+            <button @click="addHousehold">新增</button>
+          </div>
+          <ul>
+            <li v-for="h in households" :key="h.id">
+              {{ h.ownerName }}（{{ h.building }}-{{ h.room }}）- {{ h.phone }}
+            </li>
+          </ul>
+        </section>
+
+        <section class="card">
+          <h2>报修管理</h2>
+          <div class="form-row">
+            <select v-model.number="repairForm.householdId" aria-label="报修住户">
+              <option :value="0">选择住户</option>
+              <option v-for="h in households" :key="h.id" :value="h.id">
+                {{ h.ownerName }}（{{ h.building }}-{{ h.room }}）
+              </option>
+            </select>
+            <input v-model="repairForm.content" placeholder="报修内容" />
+            <button @click="addRepair">提交</button>
+          </div>
+          <ul>
+            <li v-for="r in repairs" :key="r.id">
+              <div>
+                #{{ r.id }} - {{ householdText(r.householdId) }} - {{ r.content }}
+                <span class="status" :class="repairStatusClass(r.status)">{{ r.status }}</span>
+              </div>
+              <div class="form-row">
+                <select v-model="r.status" aria-label="报修状态">
+                  <option>待处理</option>
+                  <option>处理中</option>
+                  <option>已完成</option>
+                </select>
+                <button class="secondary" @click="updateRepairStatus(r)">更新状态</button>
+              </div>
+            </li>
+          </ul>
+        </section>
+
+        <section class="card">
+          <h2>费用管理</h2>
+          <div class="form-row">
+            <select v-model.number="feeForm.householdId" aria-label="费用住户">
+              <option :value="0">选择住户</option>
+              <option v-for="h in households" :key="h.id" :value="h.id">
+                {{ h.ownerName }}（{{ h.building }}-{{ h.room }}）
+              </option>
+            </select>
+            <input v-model="feeForm.month" placeholder="月份，如 2026-04" />
+          </div>
+          <div class="form-row">
+            <input v-model.number="feeForm.amount" type="number" placeholder="金额" />
+            <button @click="addFee">新增费用</button>
+          </div>
+          <ul>
+            <li v-for="f in fees" :key="f.id">
+              {{ householdText(f.householdId) }} / {{ f.month }} / ￥{{ f.amount }}
+              <span :class="f.paid ? 'paid' : 'unpaid'">{{ f.paid ? '已缴费' : '未缴费' }}</span>
+              <button v-if="!f.paid" class="secondary" @click="markPaid(f.id)">标记已缴费</button>
+            </li>
+          </ul>
+        </section>
+      </div>
+    </div>
+
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <script>
+      const { createApp } = Vue;
+
+      createApp({
+        data() {
+          return {
+            households: [],
+            repairs: [],
+            fees: [],
+            householdForm: { ownerName: "", building: "", room: "", phone: "" },
+            repairForm: { householdId: 0, content: "" },
+            feeForm: { householdId: 0, month: "", amount: 0 }
+          };
+        },
+        methods: {
+          async request(url, options = {}) {
+            const res = await fetch(url, {
+              headers: { "Content-Type": "application/json" },
+              ...options
+            });
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({ message: "请求失败" }));
+              throw new Error(err.message || "请求失败");
+            }
+            return res.json();
+          },
+          async loadAll() {
+            const [households, repairs, fees] = await Promise.all([
+              this.request("/api/households"),
+              this.request("/api/repairs"),
+              this.request("/api/fees")
+            ]);
+            this.households = households;
+            this.repairs = repairs;
+            this.fees = fees;
+          },
+          householdText(id) {
+            const h = this.households.find((item) => item.id === id);
+            return h ? `${h.ownerName}(${h.building}-${h.room})` : "未知住户";
+          },
+          repairStatusClass(status) {
+            if (status === "待处理") return "todo";
+            if (status === "处理中") return "doing";
+            return "done";
+          },
+          async addHousehold() {
+            try {
+              await this.request("/api/households", {
+                method: "POST",
+                body: JSON.stringify(this.householdForm)
+              });
+              this.householdForm = { ownerName: "", building: "", room: "", phone: "" };
+              await this.loadAll();
+            } catch (error) {
+              alert(error.message);
+            }
+          },
+          async addRepair() {
+            try {
+              await this.request("/api/repairs", {
+                method: "POST",
+                body: JSON.stringify(this.repairForm)
+              });
+              this.repairForm = { householdId: 0, content: "" };
+              await this.loadAll();
+            } catch (error) {
+              alert(error.message);
+            }
+          },
+          async updateRepairStatus(item) {
+            try {
+              await this.request(`/api/repairs/${item.id}/status`, {
+                method: "PATCH",
+                body: JSON.stringify({ status: item.status })
+              });
+              await this.loadAll();
+            } catch (error) {
+              alert(error.message);
+            }
+          },
+          async addFee() {
+            try {
+              await this.request("/api/fees", {
+                method: "POST",
+                body: JSON.stringify(this.feeForm)
+              });
+              this.feeForm = { householdId: 0, month: "", amount: 0 };
+              await this.loadAll();
+            } catch (error) {
+              alert(error.message);
+            }
+          },
+          async markPaid(id) {
+            try {
+              await this.request(`/api/fees/${id}/pay`, { method: "PATCH" });
+              await this.loadAll();
+            } catch (error) {
+              alert(error.message);
+            }
+          }
+        },
+        mounted() {
+          this.loadAll();
+        }
+      }).mount("#app");
+    </script>
+  </body>
+</html>

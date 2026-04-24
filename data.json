@@ -1,0 +1,43 @@
+{
+  "households": [
+    {
+      "id": 1,
+      "ownerName": "张三",
+      "building": "1栋",
+      "room": "101",
+      "phone": "13800000001"
+    },
+    {
+      "id": 2,
+      "ownerName": "李四",
+      "building": "2栋",
+      "room": "202",
+      "phone": "13800000002"
+    }
+  ],
+  "repairs": [
+    {
+      "id": 1,
+      "householdId": 1,
+      "content": "楼道灯不亮",
+      "status": "待处理",
+      "createdAt": "2026-04-24T14:20:12.758Z"
+    }
+  ],
+  "fees": [
+    {
+      "id": 1,
+      "householdId": 1,
+      "month": "2026-04",
+      "amount": 260,
+      "paid": true
+    },
+    {
+      "id": 2,
+      "householdId": 2,
+      "month": "2026-04",
+      "amount": 280,
+      "paid": false
+    }
+  ]
+}
