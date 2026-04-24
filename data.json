@@ -15,29 +15,163 @@
       "phone": "13800000002"
     }
   ],
+  "users": [
+    {
+      "id": 1,
+      "username": "admin",
+      "password": "291c8c078e9f39223ad652489b1f67b9ae5ab4694386c69e2712c63f4391ea66",
+      "role": "物业管理员",
+      "name": "系统管理员",
+      "phone": "13800000000",
+      "householdId": null
+    },
+    {
+      "id": 2,
+      "username": "finance",
+      "password": "971863f6212c343ff567cb6f947acbef3fb40b2057cefb2e132808c01b182496",
+      "role": "财务",
+      "name": "财务小王",
+      "phone": "13800000003",
+      "householdId": null
+    },
+    {
+      "id": 3,
+      "username": "worker1",
+      "password": "3a0b09cb851b1fa76737781aff853e896cb383304882c827d7c4c40d1d538647",
+      "role": "维修人员",
+      "name": "张师傅",
+      "phone": "13800000004",
+      "householdId": null,
+      "available": true
+    },
+    {
+      "id": 4,
+      "username": "worker2",
+      "password": "3a0b09cb851b1fa76737781aff853e896cb383304882c827d7c4c40d1d538647",
+      "role": "维修人员",
+      "name": "李师傅",
+      "phone": "13800000005",
+      "householdId": null,
+      "available": true
+    },
+    {
+      "id": 5,
+      "username": "zhangsan",
+      "password": "e2f7b3da37255136cd458a6dff23bcfffe8621dad9317b3ffbbaef420d8a8bf6",
+      "role": "业主",
+      "name": "张三",
+      "phone": "13800000001",
+      "householdId": 1
+    },
+    {
+      "id": 6,
+      "username": "lisi",
+      "password": "e2f7b3da37255136cd458a6dff23bcfffe8621dad9317b3ffbbaef420d8a8bf6",
+      "role": "业主",
+      "name": "李四",
+      "phone": "13800000002",
+      "householdId": 2
+    }
+  ],
   "repairs": [
     {
       "id": 1,
       "householdId": 1,
       "content": "楼道灯不亮",
       "status": "待处理",
-      "createdAt": "2026-04-24T14:20:12.758Z"
+      "priority": "中",
+      "assignedWorkerId": null,
+      "images": [],
+      "createdAt": "2026-04-23T14:40:43.873Z",
+      "startedAt": null,
+      "completedAt": null,
+      "estimatedHours": 4,
+      "overtimeReminded": false,
+      "notes": ""
     }
   ],
   "fees": [
     {
       "id": 1,
       "householdId": 1,
+      "type": "物业费",
       "month": "2026-04",
       "amount": 260,
-      "paid": true
+      "paid": true,
+      "paidAt": "2026-04-10T00:00:00.000Z",
+      "receiptNo": "R202604100001",
+      "reminders": 0
     },
     {
       "id": 2,
+      "householdId": 1,
+      "type": "水费",
+      "month": "2026-04",
+      "amount": 45,
+      "paid": false,
+      "paidAt": null,
+      "receiptNo": null,
+      "reminders": 1
+    },
+    {
+      "id": 3,
+      "householdId": 1,
+      "type": "电费",
+      "month": "2026-04",
+      "amount": 120,
+      "paid": false,
+      "paidAt": null,
+      "receiptNo": null,
+      "reminders": 1
+    },
+    {
+      "id": 4,
       "householdId": 2,
+      "type": "物业费",
       "month": "2026-04",
       "amount": 280,
-      "paid": false
+      "paid": false,
+      "paidAt": null,
+      "receiptNo": null,
+      "reminders": 2
+    },
+    {
+      "id": 5,
+      "householdId": 2,
+      "type": "水费",
+      "month": "2026-04",
+      "amount": 38,
+      "paid": false,
+      "paidAt": null,
+      "receiptNo": null,
+      "reminders": 1
+    },
+    {
+      "id": 6,
+      "householdId": 2,
+      "type": "电费",
+      "month": "2026-04",
+      "amount": 95,
+      "paid": false,
+      "paidAt": null,
+      "receiptNo": null,
+      "reminders": 1
     }
-  ]
+  ],
+  "receipts": [
+    {
+      "id": 1,
+      "receiptNo": "R202604100001",
+      "householdId": 1,
+      "amount": 260,
+      "feeIds": [
+        1
+      ],
+      "type": "物业费",
+      "month": "2026-04",
+      "paidAt": "2026-04-10T00:00:00.000Z",
+      "operatorId": 2
+    }
+  ],
+  "sessions": {}
 }
